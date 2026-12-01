@@ -64,6 +64,40 @@ data class DayAlmanac(
     }
 }
 
+enum class HaircutLevel {
+    GREAT, GOOD, CAUTION, AVOID
+}
+
+data class BirthDestiny(
+    val lunarYear: Int,
+    val canChi: String,
+    val napAm: String,
+    val elementIdx: Int,
+    val elementName: String,
+    val chiIdx: Int,
+    val supportElementName: String,
+    val compatibleChiLabel: String
+)
+
+data class HaircutAdvice(
+    val solarDay: Int,
+    val solarMonth: Int,
+    val solarYear: Int,
+    val lunarDay: Int,
+    val lunarMonth: Int,
+    val dayCanChi: String,
+    val dayNapAm: String,
+    val level: HaircutLevel,
+    val score: Int,
+    val badgeText: String,
+    val folkNote: String,
+    val elementRelation: String,
+    val chiRelation: String,
+    val goodHours: String,
+    val shortReason: String,
+    val daysFromToday: Int = 0
+)
+
 object LunarAlmanac {
 
     private const val PREF_NAME = "lich_am_almanac_prefs"
@@ -732,6 +766,312 @@ object LunarAlmanac {
             "⚠ Kỵ $warnNames • Nên: $goodShort • Tránh: $badShort"
         } else {
             "Nên: $goodShort • Kỵ: $badShort"
+        }
+    }
+
+    private const val KEY_BIRTH_YEAR = "user_lunar_birth_year"
+    const val DEFAULT_BIRTH_YEAR = 1990
+
+    fun getBirthYear(context: Context): Int {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_BIRTH_YEAR, DEFAULT_BIRTH_YEAR)
+    }
+
+    fun setBirthYear(context: Context, year: Int) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_BIRTH_YEAR, year.coerceIn(1930, 2030))
+            .apply()
+    }
+
+    // 0=Kim, 1=Mộc, 2=Thủy, 3=Hỏa, 4=Thổ
+    private val ELEMENT_NAMES = arrayOf("Kim", "Mộc", "Thủy", "Hỏa", "Thổ")
+    // Hành A sinh hành B: Kim(0)->Thủy(2), Thủy(2)->Mộc(1), Mộc(1)->Hỏa(3), Hỏa(3)->Thổ(4), Thổ(4)->Kim(0)
+    private val ELEMENT_SINH = intArrayOf(2, 3, 1, 4, 0)
+    // Hành nào sinh ra mình: Kim<-Thổ(4), Mộc<-Thủy(2), Thủy<-Kim(0), Hỏa<-Mộc(1), Thổ<-Hỏa(3)
+    private val ELEMENT_SUPPORTED_BY = intArrayOf(4, 2, 0, 1, 3)
+    // Hành A khắc hành B: Kim(0)->Mộc(1), Mộc(1)->Thổ(4), Thủy(2)->Hỏa(3), Hỏa(3)->Kim(0), Thổ(4)->Thủy(2)
+    private val ELEMENT_KHAC = intArrayOf(1, 4, 3, 0, 2)
+
+    private val LUC_HOP_CHI = intArrayOf(1, 0, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2)
+    private val TUONG_HAI_CHI = intArrayOf(7, 6, 5, 4, 3, 2, 1, 0, 11, 10, 9, 8)
+    private val TU_HINH_SET = setOf(4, 6, 9, 11) // Thìn, Ngọ, Dậu, Hợi
+
+    private data class FolkHaircutDay(val score: Int, val note: String)
+
+    private fun getFolkHaircutDay(lunarDay: Int): FolkHaircutDay {
+        return when (lunarDay) {
+            1 -> FolkHaircutDay(-2, "Mùng 1 đầu tháng — dân gian kiêng cắt tóc tránh hao tài lộc")
+            2 -> FolkHaircutDay(-1, "Mùng 2 — dễ gặp chuyện tranh cãi, bực dọc nhỏ")
+            3 -> FolkHaircutDay(2, "Mùng 3 — đắc tài lộc, gặp nhiều may mắn")
+            4 -> FolkHaircutDay(2, "Mùng 4 — phú quý, tinh thần tươi tắn")
+            5 -> FolkHaircutDay(-2, "Mùng 5 — phạm ngày Nguyệt Kỵ, dân gian khuyên tránh")
+            6 -> FolkHaircutDay(1, "Mùng 6 — diện mạo tươi sáng, dễ gặp tin vui")
+            7 -> FolkHaircutDay(-2, "Mùng 7 — phạm Tam Nương, dễ gặp phiền muộn")
+            8 -> FolkHaircutDay(2, "Mùng 8 — trường thọ, sức khỏe dồi dào")
+            9 -> FolkHaircutDay(2, "Mùng 9 — hanh thông, dễ gặp quý nhân phù trợ")
+            10 -> FolkHaircutDay(2, "Mùng 10 — vạn sự thuận lợi, tinh thần phấn chấn")
+            11 -> FolkHaircutDay(2, "Mùng 11 — trí tuệ minh mẫn, công việc hanh thông")
+            12 -> FolkHaircutDay(-1, "Mùng 12 — dễ mệt mỏi, nên cân nhắc ngày khác")
+            13 -> FolkHaircutDay(1, "Mùng 13 — tinh thần sảng khoái (lưu ý Tam Nương với đại sự)")
+            14 -> FolkHaircutDay(-2, "Ngày 14 — phạm ngày Nguyệt Kỵ, nên tránh")
+            15 -> FolkHaircutDay(-2, "Ngày Rằm (15 ÂL) — dân gian Việt kiêng cắt tóc")
+            16 -> FolkHaircutDay(-1, "Ngày 16 — dễ sinh bất an, nên chọn ngày khác")
+            17 -> FolkHaircutDay(1, "Ngày 17 — bình an, công việc ổn định")
+            18 -> FolkHaircutDay(-1, "Ngày 18 — dễ hao tài nhỏ, phạm Tam Nương")
+            19 -> FolkHaircutDay(2, "Ngày 19 — thêm phúc thọ, tinh thần nhẹ nhõm")
+            20 -> FolkHaircutDay(1, "Ngày 20 — thuận lợi chỉnh trang diện mạo")
+            21 -> FolkHaircutDay(-1, "Ngày 21 — dễ gặp việc không như ý")
+            22 -> FolkHaircutDay(0, "Ngày 22 — bình thường, nên chọn giờ Hoàng Đạo")
+            23 -> FolkHaircutDay(-2, "Ngày 23 — phạm Nguyệt Kỵ, nên tránh")
+            24 -> FolkHaircutDay(1, "Ngày 24 — công việc hanh thông, gặp điều lành")
+            25 -> FolkHaircutDay(2, "Ngày 25 — tăng vượng khí, đầu óc sáng suốt")
+            26 -> FolkHaircutDay(2, "Ngày 26 — đại cát, đón nhiều tin vui")
+            27 -> FolkHaircutDay(1, "Ngày 27 — tâm trạng vui vẻ (tránh việc lớn Tam Nương)")
+            28 -> FolkHaircutDay(1, "Ngày 28 — dễ có duyên gặp gỡ tốt đẹp")
+            29 -> FolkHaircutDay(-2, "Ngày 29 cuối tháng — dân gian kiêng cắt tóc")
+            else -> FolkHaircutDay(-2, "Ngày 30 cuối tháng — dân gian kiêng cắt tóc")
+        }
+    }
+
+    private fun elementIndexFromNapAm(napAm: String): Int {
+        for (i in ELEMENT_NAMES.indices) {
+            if (napAm.endsWith(ELEMENT_NAMES[i])) return i
+        }
+        return 4
+    }
+
+    private fun isTamHop(chiA: Int, chiB: Int): Boolean {
+        return chiA != chiB && (chiA % 4 == chiB % 4)
+    }
+
+    fun getBirthDestiny(birthYear: Int): BirthDestiny {
+        val canIdx = ((birthYear + 6) % 10 + 10) % 10
+        val chiIdx = ((birthYear + 8) % 12 + 12) % 12
+        val sexaIdx = ((birthYear - 4) % 60 + 60) % 60
+        val napAm = NAP_AM_30[sexaIdx / 2]
+        val elemIdx = elementIndexFromNapAm(napAm)
+        val supportIdx = ELEMENT_SUPPORTED_BY[elemIdx]
+
+        val lucHopChi = LUC_HOP_CHI[chiIdx]
+        val tamHop1 = (chiIdx + 4) % 12
+        val tamHop2 = (chiIdx + 8) % 12
+        val compatLabel = "${CHI[lucHopChi]} (Lục Hợp), ${CHI[tamHop1]} & ${CHI[tamHop2]} (Tam Hợp)"
+
+        return BirthDestiny(
+            lunarYear = birthYear,
+            canChi = "${CAN[canIdx]} ${CHI[chiIdx]}",
+            napAm = napAm,
+            elementIdx = elemIdx,
+            elementName = ELEMENT_NAMES[elemIdx],
+            chiIdx = chiIdx,
+            supportElementName = ELEMENT_NAMES[supportIdx],
+            compatibleChiLabel = compatLabel
+        )
+    }
+
+    fun getHaircutAdvice(dd: Int, mm: Int, yy: Int, birthYear: Int, daysOffset: Int = 0): HaircutAdvice {
+        val almanac = getAlmanac(dd, mm, yy)
+        val destiny = getBirthDestiny(birthYear)
+        val lp = getLunarPoint(dd, mm, yy)
+        val jd = lp.jd
+
+        val dayChiIdx = (jd + 1) % 12
+        val dayElemIdx = elementIndexFromNapAm(almanac.napAm)
+        val dayElemName = ELEMENT_NAMES[dayElemIdx]
+
+        val folk = getFolkHaircutDay(lp.day)
+
+        // 1. Ngũ hành ngày vs Bản mệnh
+        val elemScore: Int
+        val elemRel: String
+        when {
+            ELEMENT_SINH[dayElemIdx] == destiny.elementIdx -> {
+                elemScore = 2
+                elemRel = "Rất hợp bản mệnh ($dayElemName tương sinh ${destiny.elementName})"
+            }
+            dayElemIdx == destiny.elementIdx -> {
+                elemScore = 1
+                elemRel = "Hợp bản mệnh (cùng hành ${destiny.elementName})"
+            }
+            ELEMENT_KHAC[dayElemIdx] == destiny.elementIdx -> {
+                elemScore = -2
+                elemRel = "Khắc bản mệnh ($dayElemName khắc ${destiny.elementName})"
+            }
+            ELEMENT_KHAC[destiny.elementIdx] == dayElemIdx -> {
+                elemScore = -1
+                elemRel = "Hơi hao khí (${destiny.elementName} khắc $dayElemName)"
+            }
+            else -> {
+                elemScore = 0
+                elemRel = "Bình hòa (${destiny.elementName} sinh $dayElemName)"
+            }
+        }
+
+        // 2. Địa Chi ngày vs Tuổi
+        val chiScore: Int
+        val chiRel: String
+        val oppChi = (destiny.chiIdx + 6) % 12
+        when {
+            dayChiIdx == oppChi -> {
+                chiScore = -3
+                chiRel = "Xung tuổi (${CHI[dayChiIdx]} lục xung ${CHI[destiny.chiIdx]})"
+            }
+            LUC_HOP_CHI[dayChiIdx] == destiny.chiIdx -> {
+                chiScore = 2
+                chiRel = "Rất hợp tuổi (${CHI[dayChiIdx]} Lục Hợp ${CHI[destiny.chiIdx]})"
+            }
+            isTamHop(dayChiIdx, destiny.chiIdx) -> {
+                chiScore = 2
+                chiRel = "Hợp tuổi (${CHI[dayChiIdx]} Tam Hợp ${CHI[destiny.chiIdx]})"
+            }
+            TUONG_HAI_CHI[dayChiIdx] == destiny.chiIdx -> {
+                chiScore = -1
+                chiRel = "Tương Hại (${CHI[dayChiIdx]} hại ${CHI[destiny.chiIdx]})"
+            }
+            dayChiIdx == destiny.chiIdx && dayChiIdx in TU_HINH_SET -> {
+                chiScore = -1
+                chiRel = "Tự Hình (${CHI[dayChiIdx]} - ${CHI[destiny.chiIdx]})"
+            }
+            else -> {
+                chiScore = 0
+                chiRel = "Bình hòa với tuổi ${destiny.canChi}"
+            }
+        }
+
+        // 3. Hoàng Đạo, Trực & ngày đại kỵ
+        val isSatOrTho = dayChiIdx == SAT_CHU_CHI[(lp.month - 1).coerceIn(0, 11)] ||
+            dayChiIdx == THO_TU_CHI[(lp.month - 1).coerceIn(0, 11)]
+        val trucBonus = when (almanac.trucName) {
+            "Trừ", "Thành", "Khai" -> 1
+            "Phá", "Bế" -> -1
+            else -> 0
+        }
+        val hdBonus = if (almanac.isHoangDao) 1 else 0
+        val badPenalty = if (isSatOrTho) -2 else 0
+
+        val totalScore = folk.score + elemScore + chiScore + hdBonus + trucBonus + badPenalty
+
+        val isStrictFolkAvoid = lp.day in setOf(1, 5, 14, 15, 23, 29, 30)
+        val isTamNuong = lp.day in TAM_NUONG_DAYS
+
+        val level = when {
+            isStrictFolkAvoid || chiScore <= -3 || isSatOrTho -> HaircutLevel.AVOID
+            elemScore <= -2 -> if (totalScore < 0) HaircutLevel.AVOID else HaircutLevel.CAUTION
+            totalScore >= 4 && !isTamNuong && chiScore >= 0 -> HaircutLevel.GREAT
+            totalScore >= 2 && chiScore >= 0 -> HaircutLevel.GOOD
+            totalScore >= 0 -> HaircutLevel.CAUTION
+            else -> HaircutLevel.AVOID
+        }
+
+        val badgeText = when (level) {
+            HaircutLevel.GREAT -> "✂ ĐẠI CÁT — RẤT HỢP CẮT TÓC"
+            HaircutLevel.GOOD -> "✂ NGÀY TỐT — NÊN CẮT TÓC"
+            HaircutLevel.CAUTION -> "✂ TRUNG BÌNH — CÂN NHẮC"
+            HaircutLevel.AVOID -> "✖ NÊN TRÁNH CẮT TÓC"
+        }
+
+        val shortReason = buildString {
+            if (elemScore >= 2) append("$dayElemName sinh ${destiny.elementName}")
+            else if (elemScore == 1) append("Hợp hành ${destiny.elementName}")
+            else if (elemScore <= -2) append("$dayElemName khắc ${destiny.elementName}")
+
+            if (chiScore >= 2) {
+                if (isNotEmpty()) append(", ")
+                append(if (LUC_HOP_CHI[dayChiIdx] == destiny.chiIdx) "Lục Hợp" else "Tam Hợp")
+            } else if (chiScore <= -3) {
+                if (isNotEmpty()) append(", ")
+                append("Xung tuổi")
+            }
+
+            if (almanac.isHoangDao) {
+                if (isNotEmpty()) append(", ")
+                append("Hoàng Đạo")
+            }
+            if (almanac.trucName == "Trừ") {
+                if (isNotEmpty()) append(", ")
+                append("Trực Trừ")
+            }
+            if (isEmpty()) {
+                append(if (folk.score > 0) "Ngày Âm đẹp" else "Ngày bình thường")
+            }
+        }
+
+        return HaircutAdvice(
+            solarDay = dd,
+            solarMonth = mm,
+            solarYear = yy,
+            lunarDay = lp.day,
+            lunarMonth = lp.month,
+            dayCanChi = almanac.dayCanChi,
+            dayNapAm = almanac.napAm,
+            level = level,
+            score = totalScore,
+            badgeText = badgeText,
+            folkNote = folk.note,
+            elementRelation = elemRel,
+            chiRelation = chiRel,
+            goodHours = almanac.hoangDaoHours,
+            shortReason = shortReason,
+            daysFromToday = daysOffset
+        )
+    }
+
+    fun getUpcomingGoodHaircutDays(fromCal: Calendar, birthYear: Int, limit: Int = 5): List<HaircutAdvice> {
+        val result = ArrayList<HaircutAdvice>(limit)
+        val startJd = jdFromDate(
+            fromCal.get(Calendar.DAY_OF_MONTH),
+            fromCal.get(Calendar.MONTH) + 1,
+            fromCal.get(Calendar.YEAR)
+        )
+        for (offset in 0..45) {
+            val c = calendarFromJd(startJd + offset)
+            val advice = getHaircutAdvice(
+                c.get(Calendar.DAY_OF_MONTH),
+                c.get(Calendar.MONTH) + 1,
+                c.get(Calendar.YEAR),
+                birthYear,
+                daysOffset = offset
+            )
+            if (advice.level == HaircutLevel.GREAT || advice.level == HaircutLevel.GOOD) {
+                result.add(advice)
+                if (result.size >= limit) break
+            }
+        }
+        return result
+    }
+
+    fun getWidgetHaircutLine(nowCal: Calendar, birthYear: Int): Pair<String, HaircutLevel> {
+        val destiny = getBirthDestiny(birthYear)
+        val today = getHaircutAdvice(
+            nowCal.get(Calendar.DAY_OF_MONTH),
+            nowCal.get(Calendar.MONTH) + 1,
+            nowCal.get(Calendar.YEAR),
+            birthYear,
+            daysOffset = 0
+        )
+        val label = "${destiny.canChi} • ${destiny.elementName}"
+        return when (today.level) {
+            HaircutLevel.GREAT -> Pair(
+                "✂ Cắt tóc ($label): Rất tốt hôm nay (${today.shortReason})",
+                HaircutLevel.GREAT
+            )
+            HaircutLevel.GOOD -> Pair(
+                "✂ Cắt tóc ($label): Tốt hôm nay (${today.shortReason})",
+                HaircutLevel.GOOD
+            )
+            else -> {
+                val nextGood = getUpcomingGoodHaircutDays(nowCal, birthYear, limit = 1).firstOrNull()
+                val statusWord = if (today.level == HaircutLevel.AVOID) "Nên tránh" else "Cân nhắc"
+                val nextStr = if (nextGood != null) {
+                    val dateStr = "%02d/%02d".format(nextGood.solarDay, nextGood.solarMonth)
+                    val tag = if (nextGood.level == HaircutLevel.GREAT) "Đại cát" else "Tốt"
+                    " • $tag: $dateStr (${nextGood.daysFromToday}ng)"
+                } else {
+                    ""
+                }
+                Pair("✂ Cắt tóc ($label): $statusWord$nextStr", today.level)
+            }
         }
     }
 }

@@ -37,6 +37,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvAlmanacDetails: TextView
     private lateinit var tvUpcomingHolidays: TextView
 
+    private lateinit var spinnerBirthYear: Spinner
+    private lateinit var tvDestinyInfo: TextView
+    private lateinit var tvHaircutBadge: TextView
+    private lateinit var tvHaircutDetail: TextView
+    private lateinit var tvHaircutUpcoming: TextView
+    private var birthSpinnerInitialized = false
+    private val birthYearList = (1950..2026).toList()
+
     private lateinit var tvStatus: TextView
     private lateinit var tvUpdateStatus: TextView
     private lateinit var btnUpdateAction: Button
@@ -63,6 +71,40 @@ class MainActivity : AppCompatActivity() {
         tvAlmanacProverb = findViewById(R.id.tv_almanac_proverb)
         tvAlmanacDetails = findViewById(R.id.tv_almanac_details)
         tvUpcomingHolidays = findViewById(R.id.tv_upcoming_holidays)
+
+        // Haircut & Bản Mệnh views
+        spinnerBirthYear = findViewById(R.id.spinner_birth_year)
+        tvDestinyInfo = findViewById(R.id.tv_destiny_info)
+        tvHaircutBadge = findViewById(R.id.tv_haircut_badge)
+        tvHaircutDetail = findViewById(R.id.tv_haircut_detail)
+        tvHaircutUpcoming = findViewById(R.id.tv_haircut_upcoming)
+
+        val birthLabels = birthYearList.map { y ->
+            val d = LunarAlmanac.getBirthDestiny(y)
+            "$y — ${d.canChi} (${d.napAm})"
+        }
+        val birthAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, birthLabels)
+        spinnerBirthYear.adapter = birthAdapter
+
+        val savedBirthYear = LunarAlmanac.getBirthYear(this)
+        val savedBirthIdx = birthYearList.indexOf(savedBirthYear).coerceAtLeast(0)
+        spinnerBirthYear.setSelection(savedBirthIdx)
+
+        spinnerBirthYear.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!birthSpinnerInitialized) {
+                    birthSpinnerInitialized = true
+                    return
+                }
+                val chosenYear = birthYearList[position]
+                LunarAlmanac.setBirthYear(this@MainActivity, chosenYear)
+                renderHaircutForSelectedDate()
+                renderUpcomingHaircuts()
+                LichAmWidgetProvider.updateAllWidgets(this@MainActivity)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
 
         val btnPrevDay: Button = findViewById(R.id.btn_prev_day)
         val btnPickDate: Button = findViewById(R.id.btn_pick_date)
@@ -150,6 +192,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         renderAlmanacForSelectedDate()
+        renderUpcomingHaircuts()
         renderUpcomingHolidays()
         updateStatusText()
         WeatherUpdateWorker.schedulePeriodic(this)
@@ -235,6 +278,72 @@ class MainActivity : AppCompatActivity() {
         sb.append("<b>• <font color='#B45309'>Việc kiêng kỵ:</font></b> ${info.shouldAvoid}")
 
         tvAlmanacDetails.text = HtmlCompat.fromHtml(sb.toString(), HtmlCompat.FROM_HTML_MODE_LEGACY)
+        renderHaircutForSelectedDate()
+    }
+
+    private fun renderHaircutForSelectedDate() {
+        val d = selectedDate.get(Calendar.DAY_OF_MONTH)
+        val m = selectedDate.get(Calendar.MONTH) + 1
+        val y = selectedDate.get(Calendar.YEAR)
+        val birthYear = LunarAlmanac.getBirthYear(this)
+        val destiny = LunarAlmanac.getBirthDestiny(birthYear)
+        val advice = LunarAlmanac.getHaircutAdvice(d, m, y, birthYear)
+
+        tvDestinyInfo.text = HtmlCompat.fromHtml(
+            "<b>Bản mệnh:</b> ${destiny.canChi} (${destiny.lunarYear}) — <b>${destiny.napAm}</b> (Mệnh <b>${destiny.elementName}</b>)<br/>" +
+                "<b>Hợp hành:</b> ${destiny.supportElementName} (Tương sinh), ${destiny.elementName} (Tương hợp) • <b>Hợp tuổi:</b> ${destiny.compatibleChiLabel}",
+            HtmlCompat.FROM_HTML_MODE_LEGACY
+        )
+
+        tvHaircutBadge.text = advice.badgeText
+        when (advice.level) {
+            HaircutLevel.GREAT, HaircutLevel.GOOD -> {
+                tvHaircutBadge.setBackgroundResource(R.drawable.bg_badge_good)
+                tvHaircutBadge.setTextColor(Color.parseColor("#1B5E20"))
+            }
+            HaircutLevel.CAUTION -> {
+                tvHaircutBadge.setBackgroundResource(R.drawable.bg_badge_bad)
+                tvHaircutBadge.setTextColor(Color.parseColor("#B45309"))
+            }
+            HaircutLevel.AVOID -> {
+                tvHaircutBadge.setBackgroundResource(R.drawable.bg_badge_avoid)
+                tvHaircutBadge.setTextColor(Color.parseColor("#B71C1C"))
+            }
+        }
+
+        val sb = StringBuilder()
+        sb.append("<b>• Ngày đang xem:</b> %02d/%02d/%d (%d/%d ÂL • %s — %s)<br/>".format(
+            d, m, y, advice.lunarDay, advice.lunarMonth, advice.dayCanChi, advice.dayNapAm
+        ))
+        sb.append("<b>• Ngũ hành bản mệnh:</b> ${advice.elementRelation}<br/>")
+        sb.append("<b>• Tương hợp tuổi:</b> ${advice.chiRelation}<br/>")
+        sb.append("<b>• Quan niệm dân gian:</b> ${advice.folkNote}<br/>")
+        sb.append("<b>• Giờ đẹp nên cắt tóc:</b> ${advice.goodHours}")
+        tvHaircutDetail.text = HtmlCompat.fromHtml(sb.toString(), HtmlCompat.FROM_HTML_MODE_LEGACY)
+    }
+
+    private fun renderUpcomingHaircuts() {
+        val now = Calendar.getInstance()
+        val birthYear = LunarAlmanac.getBirthYear(this)
+        val list = LunarAlmanac.getUpcomingGoodHaircutDays(now, birthYear, limit = 5)
+        if (list.isEmpty()) {
+            tvHaircutUpcoming.text = "Chưa tìm thấy ngày đẹp trong 45 ngày tới."
+            return
+        }
+        val sb = StringBuilder()
+        for ((idx, item) in list.withIndex()) {
+            if (idx > 0) sb.append("<br/>")
+            val icon = if (item.level == HaircutLevel.GREAT) {
+                "<font color='#1B5E20'><b>★ Đại cát</b></font>"
+            } else {
+                "<font color='#2E7D32'><b>• Ngày tốt</b></font>"
+            }
+            val whenLabel = if (item.daysFromToday == 0) "Hôm nay" else "còn ${item.daysFromToday} ngày"
+            val solarStr = "%02d/%02d/%d".format(item.solarDay, item.solarMonth, item.solarYear)
+            sb.append("$icon — <b>$solarStr</b> (${item.lunarDay}/${item.lunarMonth} ÂL • ${item.dayCanChi}) — <b>$whenLabel</b><br/>")
+            sb.append("&nbsp;&nbsp;&nbsp;${item.dayNapAm} • ${item.shortReason}")
+        }
+        tvHaircutUpcoming.text = HtmlCompat.fromHtml(sb.toString(), HtmlCompat.FROM_HTML_MODE_LEGACY)
     }
 
     private fun renderUpcomingHolidays() {

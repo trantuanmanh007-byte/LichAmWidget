@@ -178,6 +178,18 @@ class LichAmWidgetProvider : AppWidgetProvider() {
                 }
                 views.setTextColor(R.id.tv_widget_almanac_advice, adviceColor)
 
+                // Bind Haircut day suitable for user's Bản Mệnh
+                val birthYear = LunarAlmanac.getBirthYear(context)
+                val (haircutText, haircutLevel) = LunarAlmanac.getWidgetHaircutLine(now, birthYear)
+                views.setTextViewText(R.id.tv_widget_haircut, haircutText)
+                val haircutColor = when (haircutLevel) {
+                    HaircutLevel.GREAT -> Color.parseColor("#1B5E20")
+                    HaircutLevel.GOOD -> Color.parseColor("#2E7D32")
+                    HaircutLevel.CAUTION -> Color.parseColor("#8D4B08")
+                    HaircutLevel.AVOID -> Color.parseColor("#B71C1C")
+                }
+                views.setTextColor(R.id.tv_widget_haircut, haircutColor)
+
                 // Bind upcoming Lunar Holidays & Rằm / Mùng 1 right on widget
                 val upcoming = LunarAlmanac.getUpcomingLunarHolidays(now, limit = 2)
                 if (upcoming.isNotEmpty()) {
@@ -261,7 +273,10 @@ class LichAmWidgetProvider : AppWidgetProvider() {
                 val todayFc = weather.daily[0]
                 views.setTextViewText(
                     R.id.tv_loc_range,
-                    "$cityName • ↑${todayFc.maxTemp}° ↓${todayFc.minTemp}°"
+                    HtmlCompat.fromHtml(
+                        "$cityName • <font color='#D84315'><b>↑${todayFc.maxTemp}°</b></font> <font color='#0277BD'><b>↓${todayFc.minTemp}°</b></font>",
+                        HtmlCompat.FROM_HTML_MODE_LEGACY
+                    )
                 )
 
                 for (i in 0 until 5) {
@@ -276,7 +291,10 @@ class LichAmWidgetProvider : AppWidgetProvider() {
                         )
                         views.setTextViewText(
                             FORECAST_TEMP_IDS[i],
-                            "${fc.minTemp}°/${fc.maxTemp}°"
+                            HtmlCompat.fromHtml(
+                                "<font color='#0277BD'><b>${fc.minTemp}°</b></font><font color='#5A5E63'>/</font><font color='#D84315'><b>${fc.maxTemp}°</b></font>",
+                                HtmlCompat.FROM_HTML_MODE_LEGACY
+                            )
                         )
                     }
                 }

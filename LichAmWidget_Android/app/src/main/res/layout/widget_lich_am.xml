@@ -136,19 +136,28 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:includeFontPadding="false"
+                    android:shadowColor="#F0FFFFFF"
+                    android:shadowDx="0"
+                    android:shadowDy="0.5"
+                    android:shadowRadius="3.0"
                     android:text="19°"
-                    android:textColor="#1E2328"
-                    android:textSize="34sp"
-                    android:textStyle="normal" />
+                    android:textColor="#0277BD"
+                    android:textSize="36sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_weather_cond"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:shadowColor="#E6FFFFFF"
+                android:shadowDx="0"
+                android:shadowDy="0.5"
+                android:shadowRadius="2.5"
                 android:text="Có mưa"
-                android:textColor="#3A3D40"
-                android:textSize="11sp" />
+                android:textColor="#1E2328"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -169,9 +178,14 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
+                    android:shadowColor="#E6FFFFFF"
+                    android:shadowDx="0"
+                    android:shadowDy="0.5"
+                    android:shadowRadius="2.5"
                     android:text="Hưng Yên • ↑23° ↓18°"
-                    android:textColor="#6B6A66"
-                    android:textSize="10sp" />
+                    android:textColor="#1E2328"
+                    android:textSize="10.8sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
@@ -481,8 +495,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="H.NAY"
-                android:textColor="#787670"
-                android:textSize="9sp"
+                android:textColor="#3E4246"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <ImageView
@@ -496,9 +510,14 @@
                 android:id="@+id/tv_fc_temp_0"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:shadowColor="#F0FFFFFF"
+                android:shadowDx="0"
+                android:shadowDy="0.5"
+                android:shadowRadius="2.5"
                 android:text="18°/23°"
-                android:textColor="#3A3D40"
-                android:textSize="10sp" />
+                android:textColor="#0277BD"
+                android:textSize="11sp"
+                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="0dp"
@@ -512,8 +531,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="THỨ 4"
-                android:textColor="#787670"
-                android:textSize="9sp"
+                android:textColor="#3E4246"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <ImageView
@@ -527,9 +546,14 @@
                 android:id="@+id/tv_fc_temp_1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:shadowColor="#F0FFFFFF"
+                android:shadowDx="0"
+                android:shadowDy="0.5"
+                android:shadowRadius="2.5"
                 android:text="18°/23°"
-                android:textColor="#3A3D40"
-                android:textSize="10sp" />
+                android:textColor="#0277BD"
+                android:textSize="11sp"
+                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="0dp"
@@ -543,8 +567,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="THỨ 5"
-                android:textColor="#787670"
-                android:textSize="9sp"
+                android:textColor="#3E4246"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <ImageView
@@ -558,9 +582,14 @@
                 android:id="@+id/tv_fc_temp_2"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:shadowColor="#F0FFFFFF"
+                android:shadowDx="0"
+                android:shadowDy="0.5"
+                android:shadowRadius="2.5"
                 android:text="18°/23°"
-                android:textColor="#3A3D40"
-                android:textSize="10sp" />
+                android:textColor="#0277BD"
+                android:textSize="11sp"
+                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="0dp"
@@ -574,8 +603,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="THỨ 6"
-                android:textColor="#787670"
-                android:textSize="9sp"
+                android:textColor="#3E4246"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <ImageView
@@ -589,9 +618,14 @@
                 android:id="@+id/tv_fc_temp_3"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:shadowColor="#F0FFFFFF"
+                android:shadowDx="0"
+                android:shadowDy="0.5"
+                android:shadowRadius="2.5"
                 android:text="18°/23°"
-                android:textColor="#3A3D40"
-                android:textSize="10sp" />
+                android:textColor="#0277BD"
+                android:textSize="11sp"
+                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="0dp"
@@ -605,8 +639,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="THỨ 7"
-                android:textColor="#787670"
-                android:textSize="9sp"
+                android:textColor="#3E4246"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <ImageView
@@ -620,9 +654,14 @@
                 android:id="@+id/tv_fc_temp_4"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:shadowColor="#F0FFFFFF"
+                android:shadowDx="0"
+                android:shadowDy="0.5"
+                android:shadowRadius="2.5"
                 android:text="18°/23°"
-                android:textColor="#3A3D40"
-                android:textSize="10sp" />
+                android:textColor="#0277BD"
+                android:textSize="11sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
@@ -688,6 +727,19 @@
             android:text="Nên: Khai trương, cưới hỏi, ký kết • Kỵ: Kiện tụng, tranh chấp"
             android:textColor="#2C3034"
             android:textSize="9.5sp" />
+
+        <TextView
+            android:id="@+id/tv_widget_haircut"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="✂ Cắt tóc (Canh Ngọ • Thổ): Tốt hôm nay"
+            android:textColor="#1B5E20"
+            android:textSize="9.6sp"
+            android:textStyle="bold" />
 
         <!-- UPCOMING LUNAR HOLIDAYS & RẰM / MÙNG 1 BLOCK -->
         <LinearLayout

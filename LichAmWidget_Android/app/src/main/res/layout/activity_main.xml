@@ -179,6 +179,94 @@
                 android:textSize="13.5sp" />
         </LinearLayout>
 
+        <!-- HAIRCUT DAYS BY DESTINY (BẢN MỆNH) CARD -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_card_white"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="✂ Ngày Cắt Tóc Hợp Bản Mệnh"
+                android:textColor="#1E2328"
+                android:textSize="15.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Chọn năm sinh Âm lịch của bạn:"
+                android:textColor="#6B6A66"
+                android:textSize="12.5sp" />
+
+            <Spinner
+                android:id="@+id/spinner_birth_year"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="4dp" />
+
+            <TextView
+                android:id="@+id/tv_destiny_info"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_quote_box"
+                android:lineSpacingExtra="4dp"
+                android:padding="10dp"
+                android:text="Bản mệnh: Canh Ngọ (1990) — Lộ Bàng Thổ"
+                android:textColor="#3A3D40"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tv_haircut_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_badge_good"
+                android:paddingLeft="12dp"
+                android:paddingTop="5dp"
+                android:paddingRight="12dp"
+                android:paddingBottom="5dp"
+                android:text="✂ NGÀY TỐT — NÊN CẮT TÓC"
+                android:textColor="#1B5E20"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_haircut_detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="4dp"
+                android:text="Đang luận giải ngày cắt tóc..."
+                android:textColor="#34383C"
+                android:textSize="13.5sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="5 ngày cắt tóc đẹp nhất sắp tới hợp mệnh:"
+                android:textColor="#1E2328"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_haircut_upcoming"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:lineSpacingExtra="5dp"
+                android:text="Đang tìm ngày đẹp..."
+                android:textColor="#3A3D40"
+                android:textSize="13sp" />
+        </LinearLayout>
+
         <!-- UPCOMING LUNAR HOLIDAYS CARD -->
         <LinearLayout
             android:layout_width="match_parent"
