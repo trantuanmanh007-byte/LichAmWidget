@@ -14,13 +14,20 @@ import android.widget.RemoteViews
 import androidx.core.text.HtmlCompat
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 class LichAmWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         WeatherUpdateWorker.schedulePeriodic(context)
+        WidgetTimeScheduler.scheduleAll(context)
         WeatherUpdateWorker.enqueueNow(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WidgetTimeScheduler.cancelAll(context)
     }
 
     override fun onUpdate(
@@ -29,6 +36,7 @@ class LichAmWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         WeatherUpdateWorker.schedulePeriodic(context)
+        WidgetTimeScheduler.scheduleAll(context)
         for (widgetId in appWidgetIds) {
             updateWidget(context, appWidgetManager, widgetId)
         }
@@ -42,14 +50,27 @@ class LichAmWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_REFRESH -> {
+                WidgetTimeScheduler.scheduleAll(context)
                 updateAllWidgets(context)
                 WeatherUpdateWorker.enqueueNow(context)
+            }
+            ACTION_MIDNIGHT_SYNC -> {
+                WidgetTimeScheduler.scheduleAll(context)
+                updateAllWidgets(context)
+                WeatherUpdateWorker.enqueueNow(context)
+            }
+            ACTION_TIME_SYNC -> {
+                WidgetTimeScheduler.scheduleAll(context)
+                updateAllWidgets(context)
             }
             Intent.ACTION_DATE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_BOOT_COMPLETED -> {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 WeatherUpdateWorker.schedulePeriodic(context)
+                WidgetTimeScheduler.scheduleAll(context)
                 updateAllWidgets(context)
             }
         }
@@ -57,6 +78,8 @@ class LichAmWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "com.licham.widget.ACTION_REFRESH"
+        const val ACTION_TIME_SYNC = "com.licham.widget.ACTION_TIME_SYNC"
+        const val ACTION_MIDNIGHT_SYNC = "com.licham.widget.ACTION_MIDNIGHT_SYNC"
 
         private val WEATHER_FRAME_IDS = intArrayOf(
             R.id.iv_weather_f0,
@@ -133,6 +156,9 @@ class LichAmWidgetProvider : AppWidgetProvider() {
                 else -> "Chào buổi tối"
             }
             views.setTextViewText(R.id.tv_greeting, greeting)
+            // Đảm bảo TextClock luôn khớp múi giờ và giờ hệ thống hiện tại
+            views.setString(R.id.clock_time, "setTimeZone", TimeZone.getDefault().id)
+            WidgetTimeScheduler.markLastSynced(context)
 
             val dayOfMonth = now.get(Calendar.DAY_OF_MONTH)
             val month = now.get(Calendar.MONTH) + 1
@@ -162,6 +188,14 @@ class LichAmWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(
                     R.id.tv_widget_almanac_meta,
                     LunarAlmanac.getWidgetMetaLine(almanac, now)
+                )
+
+                // Bind Solar Term (Tiết Khí) line with exact Giao Tiết highlight
+                val (solarTermText, isTransitionToday) = LunarAlmanac.getWidgetSolarTermLine(now)
+                views.setTextViewText(R.id.tv_widget_solar_term, solarTermText)
+                views.setTextColor(
+                    R.id.tv_widget_solar_term,
+                    if (isTransitionToday) Color.parseColor("#C62828") else Color.parseColor("#00695C")
                 )
                 views.setTextViewText(
                     R.id.tv_widget_almanac_hours,

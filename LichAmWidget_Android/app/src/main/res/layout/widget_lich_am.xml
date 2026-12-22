@@ -699,8 +699,21 @@
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="2"
-            android:text="Ngày Bính Ngọ (Thiên Hà Thủy) • Tiết Tiểu Tuyết • Hỷ: Tây Nam, Tài: Chính Đông"
+            android:text="Ngày Bính Ngọ (Thiên Hà Thủy) • Hỷ: Tây Nam, Tài: Chính Đông • Xung: Mậu Tý"
             android:textColor="#2A2E33"
+            android:textSize="9.6sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_widget_solar_term"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1.5dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="❄ Tiết Đông Chí (Mùa Đông) • Kế: Tiểu Hàn (05/01 - 14ng)"
+            android:textColor="#00695C"
             android:textSize="9.6sp"
             android:textStyle="bold" />
 

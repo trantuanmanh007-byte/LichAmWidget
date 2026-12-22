@@ -1,7 +1,11 @@
 package com.licham.widget
 
 import android.content.Context
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.sin
@@ -96,6 +100,28 @@ data class HaircutAdvice(
     val goodHours: String,
     val shortReason: String,
     val daysFromToday: Int = 0
+)
+
+data class SolarTermDetail(
+    val index: Int,
+    val name: String,
+    val season: String,
+    val icon: String,
+    val longitudeDeg: Int,
+    val startTimeMillis: Long,
+    val startTimeText: String,
+    val startClockText: String,
+    val startDateShort: String,
+    val meaning: String,
+    val healthTip: String,
+    val daysUntil: Int,
+    val isTodayTransition: Boolean
+)
+
+data class SolarTermStatus(
+    val current: SolarTermDetail,
+    val next: SolarTermDetail,
+    val upcoming: List<SolarTermDetail>
 )
 
 object LunarAlmanac {
@@ -743,7 +769,8 @@ object LunarAlmanac {
     }
 
     fun getWidgetMetaLine(almanac: DayAlmanac, nowCal: Calendar): String {
-        return "Ngày ${almanac.dayCanChi} (${almanac.napAm}) • Tiết ${almanac.solarTerm} • Hỷ: ${almanac.hyThanDir}, Tài: ${almanac.taiThanDir}"
+        val clashFirst = almanac.conflictingAges.substringBefore(",").trim()
+        return "Ngày ${almanac.dayCanChi} (${almanac.napAm}) • Hỷ: ${almanac.hyThanDir}, Tài: ${almanac.taiThanDir} • Xung: $clashFirst"
     }
 
     fun getWidgetHoursLine(almanac: DayAlmanac): String {
@@ -1072,6 +1099,168 @@ object LunarAlmanac {
                 }
                 Pair("✂ Cắt tóc ($label): $statusWord$nextStr", today.level)
             }
+        }
+    }
+
+    // ============================================================
+    // 24 TIẾT KHÍ CHI TIẾT & TÍNH GIỜ GIAO TIẾT CHÍNH XÁC (UTC+7)
+    // ============================================================
+    private data class SolarTermMeta(
+        val name: String,
+        val season: String,
+        val icon: String,
+        val meaning: String,
+        val healthTip: String
+    )
+
+    private val SOLAR_TERM_DETAILS = arrayOf(
+        SolarTermMeta("Xuân Phân", "Mùa Xuân", "🌱", "Ngày và đêm dài bằng nhau, dương khí hài hòa giữa mùa xuân", "Cân bằng sinh hoạt, tránh đồ quá lạnh hoặc quá cay nóng"),
+        SolarTermMeta("Thanh Minh", "Mùa Xuân", "🌿", "Trời quang đãng mát mẻ, mùa tảo mộ tri ân tổ tiên", "Đi bộ ngoài trời hít thở không khí trong lành, ăn thanh đạm"),
+        SolarTermMeta("Cốc Vũ", "Mùa Xuân", "🌧", "Mưa xuân tưới mát giúp lúa mạ và cây trồng nảy nở", "Giữ khô ráo tránh ẩm thấp, uống trà ấm giúp kiện tỳ"),
+        SolarTermMeta("Lập Hạ", "Mùa Hè", "☀", "Chính thức bước sang mùa hè, nhiệt độ tăng rõ rệt", "Ngủ trưa ngắn dưỡng tâm, tăng rau xanh và trái cây mát"),
+        SolarTermMeta("Tiểu Mãn", "Mùa Hè", "🌾", "Hạt lúa bắt đầu căng mẩy, mưa đầu hạ xuất hiện nhiều", "Bổ sung nước đều đặn, tránh ăn đồ nhiều dầu mỡ gây nóng"),
+        SolarTermMeta("Mang Chủng", "Mùa Hè", "🌾", "Mùa thu hoạch lúa chiêm và gieo cấy vụ mới bận rộn", "Giữ lịch ngủ ổn định, tránh làm việc quá sức giữa trưa nắng"),
+        SolarTermMeta("Hạ Chí", "Mùa Hè", "☀", "Ngày dài nhất và đêm ngắn nhất trong năm, dương khí cực thịnh", "Chống nắng kỹ, ăn canh mát dễ tiêu, không tắm nước quá lạnh khi đổ mồ hôi"),
+        SolarTermMeta("Tiểu Thử", "Mùa Hè", "🌡", "Nắng nóng bắt đầu gay gắt nhưng chưa tới đỉnh điểm", "Bù điện giải khi hoạt động nhiều, giữ phòng thông thoáng"),
+        SolarTermMeta("Đại Thử", "Mùa Hè", "🔥", "Giai đoạn nóng ẩm đỉnh điểm nhất trong năm", "Hạn chế ra nắng khung 11h-15h, uống nước mát vừa phải"),
+        SolarTermMeta("Lập Thu", "Mùa Thu", "🍂", "Chuyển giao sang mùa thu, sáng sớm và đêm dịu mát dần", "Ngủ sớm hơn mùa hè, giữ ấm cổ họng khi gió giao mùa"),
+        SolarTermMeta("Xử Thử", "Mùa Thu", "🍂", "Cái nóng oi bức mùa hè dần chấm dứt, trời hanh nhẹ", "Uống đủ nước ấm, ăn lê hoặc mật ong dưỡng phổi"),
+        SolarTermMeta("Bạch Lộ", "Mùa Thu", "💧", "Sương trắng đọng sớm, chênh lệch nhiệt ngày đêm rõ rệt", "Đắp chăn mỏng ban đêm, tránh để gió lạnh thổi trực tiếp"),
+        SolarTermMeta("Thu Phân", "Mùa Thu", "🍁", "Ngày đêm bằng nhau giữa mùa thu, khí hậu mát mẻ dễ chịu", "Tập thể dục đều đặn, ăn uống điều độ giữ ẩm cơ thể"),
+        SolarTermMeta("Hàn Lộ", "Mùa Thu", "🍁", "Sương lạnh hơn, trời thu chuyển se lạnh rõ về đêm", "Giữ ấm bàn chân và cổ, tránh ăn đồ sống lạnh vào buổi tối"),
+        SolarTermMeta("Sương Giáng", "Mùa Thu", "🌫", "Tiết cuối thu, sương xuống dày và gió mùa bắt đầu về", "Bổ sung thực phẩm ấm bụng, chú ý giữ ấm khi đi làm sớm"),
+        SolarTermMeta("Lập Đông", "Mùa Đông", "❄", "Chính thức sang mùa đông, âm khí thịnh, vạn vật thu tàng", "Ngủ sớm dậy muộn hơn chút, ăn đồ ấm nóng tăng sức đề kháng"),
+        SolarTermMeta("Tiểu Tuyết", "Mùa Đông", "❄", "Trời chuyển lạnh khô, gió bắc tăng cường rõ rệt", "Giữ ấm ngực và lưng, phơi nắng sớm giúp tinh thần tỉnh táo"),
+        SolarTermMeta("Đại Tuyết", "Mùa Đông", "❄", "Cái rét sâu hơn, thích hợp bồi bổ cơ thể mùa lạnh", "Uống nước ấm, ăn canh nóng, tránh tắm khuya"),
+        SolarTermMeta("Đông Chí", "Mùa Đông", "❄", "Đêm dài nhất và ngày ngắn nhất năm; dương khí bắt đầu sinh trở lại", "Giữ ấm kỹ khi ra ngoài sớm/tối, ăn đồ bổ dưỡng ấm áp"),
+        SolarTermMeta("Tiểu Hàn", "Mùa Đông", "🧊", "Giai đoạn rét đậm, thường là một trong những tiết lạnh nhất năm", "Khởi động kỹ trước khi vận động, giữ ấm tai, cổ và bàn chân"),
+        SolarTermMeta("Đại Hàn", "Mùa Đông", "🧊", "Tiết cuối cùng trong 24 tiết khí, rét sâu trước khi lập xuân", "Dưỡng sức chuẩn bị đón năm mới, tránh thay đổi nhiệt độ đột ngột"),
+        SolarTermMeta("Lập Xuân", "Mùa Xuân", "🌸", "Khởi đầu chu kỳ mùa xuân mới, vạn vật hồi sinh", "Mở đầu kế hoạch mới, giữ tinh thần thư thái và tránh nóng giận"),
+        SolarTermMeta("Vũ Thủy", "Mùa Xuân", "🌧", "Mưa xuân ẩm nhẹ, khí trời ấm dần lên từng ngày", "Chú ý chống nồm ẩm, ăn thực phẩm dễ tiêu và giữ ấm nhẹ"),
+        SolarTermMeta("Kinh Trập", "Mùa Xuân", "⚡", "Tiếng sấm đầu xuân đánh thức côn trùng và chồi non", "Vận động nhẹ buổi sáng giúp khí huyết lưu thông, tránh thức khuya")
+    )
+
+    private fun apparentSunLongitudeDeg(jdnUtc: Double): Double {
+        // Bù ΔT (~69 giây) và hiệu chỉnh quang sai + chương động (Meeus)
+        val jdnTd = jdnUtc + 69.0 / 86400.0
+        val t = (jdnTd - 2451545.0) / 36525.0
+        val t2 = t * t
+        val dr = PI / 180.0
+        val m = 357.52910 + 35999.05030 * t - 0.0001559 * t2 - 0.00000048 * t * t2
+        val l0 = 280.46645 + 36000.76983 * t + 0.0003032 * t2
+        val dl = (1.914600 - 0.004817 * t - 0.000014 * t2) * sin(dr * m) +
+            (0.019993 - 0.000101 * t) * sin(dr * 2.0 * m) +
+            0.000290 * sin(dr * 3.0 * m)
+        val omega = 125.04 - 1934.136 * t
+        val appLong = (l0 + dl) - 0.00569 - 0.00478 * sin(dr * omega)
+        var res = appLong % 360.0
+        if (res < 0.0) res += 360.0
+        return res
+    }
+
+    private fun angleDiffDeg(a: Double, target: Double): Double {
+        var d = (a - target) % 360.0
+        if (d < 0.0) d += 360.0
+        if (d > 180.0) d -= 360.0
+        return d
+    }
+
+    private fun findExactSolarTermMillis(approxJdnUtc: Double, termIdx: Int): Long {
+        val targetDeg = ((termIdx % 24 + 24) % 24) * 15.0
+        var j = approxJdnUtc
+        for (i in 0 until 8) {
+            val diff = angleDiffDeg(apparentSunLongitudeDeg(j), targetDeg)
+            j -= diff / 0.985647
+        }
+        return ((j - 2440587.5) * 86400_000.0).toLong()
+    }
+
+    fun getSolarTermStatus(refCal: Calendar, upcomingLimit: Int = 5): SolarTermStatus {
+        val tzVn = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+        val refMillis = refCal.timeInMillis
+        val jNow = refMillis / 86400_000.0 + 2440587.5
+        val degNow = apparentSunLongitudeDeg(jNow)
+        val curIdx = (floor(degNow / 15.0).toInt() % 24 + 24) % 24
+
+        val refVn = Calendar.getInstance(tzVn).apply { timeInMillis = refMillis }
+        val refDayStartJd = jdFromDate(
+            refVn.get(Calendar.DAY_OF_MONTH),
+            refVn.get(Calendar.MONTH) + 1,
+            refVn.get(Calendar.YEAR)
+        )
+
+        val fmtFull = SimpleDateFormat("HH:mm dd/MM/yyyy", Locale.US).apply { timeZone = tzVn }
+        val fmtClock = SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = tzVn }
+        val fmtShort = SimpleDateFormat("dd/MM", Locale.US).apply { timeZone = tzVn }
+
+        fun buildDetail(idx: Int, exactMs: Long): SolarTermDetail {
+            val meta = SOLAR_TERM_DETAILS[idx]
+            val termVn = Calendar.getInstance(tzVn).apply { timeInMillis = exactMs }
+            val termJd = jdFromDate(
+                termVn.get(Calendar.DAY_OF_MONTH),
+                termVn.get(Calendar.MONTH) + 1,
+                termVn.get(Calendar.YEAR)
+            )
+            val daysUntil = termJd - refDayStartJd
+            val dt = Date(exactMs)
+            return SolarTermDetail(
+                index = idx,
+                name = meta.name,
+                season = meta.season,
+                icon = meta.icon,
+                longitudeDeg = idx * 15,
+                startTimeMillis = exactMs,
+                startTimeText = fmtFull.format(dt),
+                startClockText = fmtClock.format(dt),
+                startDateShort = fmtShort.format(dt),
+                meaning = meta.meaning,
+                healthTip = meta.healthTip,
+                daysUntil = daysUntil,
+                isTodayTransition = (daysUntil == 0)
+            )
+        }
+
+        // Tìm giờ giao tiết hiện tại (curIdx)
+        var dCur = (curIdx * 15.0 - degNow) % 360.0
+        if (dCur > 180.0) dCur -= 360.0
+        if (dCur > 0.0) dCur -= 360.0
+        val curMs = findExactSolarTermMillis(jNow + dCur / 0.985647, curIdx)
+        val currentDetail = buildDetail(curIdx, curMs)
+
+        // Tìm các tiết khí tiếp theo
+        val upcoming = ArrayList<SolarTermDetail>(upcomingLimit)
+        for (k in 1..upcomingLimit) {
+            val idx = (curIdx + k) % 24
+            var dNext = (idx * 15.0 - degNow) % 360.0
+            if (dNext <= 0.0) dNext += 360.0
+            val nextMs = findExactSolarTermMillis(jNow + dNext / 0.985647, idx)
+            upcoming.add(buildDetail(idx, nextMs))
+        }
+
+        return SolarTermStatus(
+            current = currentDetail,
+            next = upcoming[0],
+            upcoming = upcoming
+        )
+    }
+
+    fun getWidgetSolarTermLine(nowCal: Calendar): Pair<String, Boolean> {
+        val status = getSolarTermStatus(nowCal, upcomingLimit = 1)
+        val cur = status.current
+        val nxt = status.next
+        return when {
+            cur.isTodayTransition -> Pair(
+                "${cur.icon} Giao Tiết ${cur.name} (${cur.startClockText} hôm nay) • Kế: ${nxt.name} (${nxt.startDateShort})",
+                true
+            )
+            nxt.isTodayTransition -> Pair(
+                "${nxt.icon} Hôm nay giao Tiết ${nxt.name} lúc ${nxt.startClockText} (hiện: ${cur.name})",
+                true
+            )
+            else -> Pair(
+                "${cur.icon} Tiết ${cur.name} (${cur.season}) • Kế: ${nxt.name} (${nxt.startDateShort} - ${nxt.daysUntil}ng)",
+                false
+            )
         }
     }
 }

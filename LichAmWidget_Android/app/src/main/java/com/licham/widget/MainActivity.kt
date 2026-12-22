@@ -37,6 +37,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvAlmanacDetails: TextView
     private lateinit var tvUpcomingHolidays: TextView
 
+    private lateinit var tvSolarTermBadge: TextView
+    private lateinit var tvSolarTermDetail: TextView
+    private lateinit var tvSolarTermUpcoming: TextView
+
+    private lateinit var switchAutoTimeSync: SwitchCompat
+    private lateinit var tvTimeSyncStatus: TextView
+
     private lateinit var spinnerBirthYear: Spinner
     private lateinit var tvDestinyInfo: TextView
     private lateinit var tvHaircutBadge: TextView
@@ -71,6 +78,16 @@ class MainActivity : AppCompatActivity() {
         tvAlmanacProverb = findViewById(R.id.tv_almanac_proverb)
         tvAlmanacDetails = findViewById(R.id.tv_almanac_details)
         tvUpcomingHolidays = findViewById(R.id.tv_upcoming_holidays)
+
+        // Solar Terms (Tiết Khí) views
+        tvSolarTermBadge = findViewById(R.id.tv_solar_term_badge)
+        tvSolarTermDetail = findViewById(R.id.tv_solar_term_detail)
+        tvSolarTermUpcoming = findViewById(R.id.tv_solar_term_upcoming)
+
+        // Auto Date/Time Sync views
+        switchAutoTimeSync = findViewById(R.id.switch_auto_time_sync)
+        tvTimeSyncStatus = findViewById(R.id.tv_time_sync_status)
+        val btnSyncTimeNow: Button = findViewById(R.id.btn_sync_time_now)
 
         // Haircut & Bản Mệnh views
         spinnerBirthYear = findViewById(R.id.spinner_birth_year)
@@ -179,6 +196,36 @@ class MainActivity : AppCompatActivity() {
             LichAmWidgetProvider.updateAllWidgets(this)
         }
 
+        // Auto Date/Time Sync toggle & instant sync button
+        switchAutoTimeSync.isChecked = WidgetTimeScheduler.isAutoTimeSyncEnabled(this)
+        switchAutoTimeSync.setOnCheckedChangeListener { _, isChecked ->
+            WidgetTimeScheduler.setAutoTimeSyncEnabled(this, isChecked)
+            updateTimeSyncStatus()
+            val msg = if (isChecked) {
+                "Đã bật tự động cập nhật ngày giờ (00:00 & mỗi 15 phút)."
+            } else {
+                "Đã tắt lịch tự động cập nhật ngày giờ."
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }
+
+        btnSyncTimeNow.setOnClickListener {
+            WidgetTimeScheduler.scheduleAll(this)
+            LichAmWidgetProvider.updateAllWidgets(this)
+            val now = Calendar.getInstance()
+            selectedDate.set(
+                now.get(Calendar.YEAR),
+                now.get(Calendar.MONTH),
+                now.get(Calendar.DAY_OF_MONTH)
+            )
+            renderAlmanacForSelectedDate()
+            renderUpcomingHaircuts()
+            renderUpcomingHolidays()
+            updateStatusText()
+            updateTimeSyncStatus()
+            Toast.makeText(this, "Đã đồng bộ ngày giờ & làm mới widget ngay!", Toast.LENGTH_SHORT).show()
+        }
+
         btnGps.setOnClickListener { requestGpsLocation() }
         btnRefresh.setOnClickListener { refreshWeatherNow() }
 
@@ -196,11 +243,15 @@ class MainActivity : AppCompatActivity() {
         renderUpcomingHolidays()
         updateStatusText()
         WeatherUpdateWorker.schedulePeriodic(this)
+        WidgetTimeScheduler.scheduleAll(this)
+        updateTimeSyncStatus()
         checkForUpdates(manual = false)
     }
 
     override fun onResume() {
         super.onResume()
+        WidgetTimeScheduler.scheduleAll(this)
+        updateTimeSyncStatus()
         val apk = pendingInstallApk
         if (apk != null && apk.exists() && AppUpdater.canInstallPackages(this)) {
             pendingInstallApk = null
@@ -278,7 +329,60 @@ class MainActivity : AppCompatActivity() {
         sb.append("<b>• <font color='#B45309'>Việc kiêng kỵ:</font></b> ${info.shouldAvoid}")
 
         tvAlmanacDetails.text = HtmlCompat.fromHtml(sb.toString(), HtmlCompat.FROM_HTML_MODE_LEGACY)
+        renderSolarTermForSelectedDate()
         renderHaircutForSelectedDate()
+    }
+
+    private fun renderSolarTermForSelectedDate() {
+        val refCal = (selectedDate.clone() as Calendar).apply {
+            val now = Calendar.getInstance()
+            val isSameDay = get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+                get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
+            if (isSameDay) {
+                timeInMillis = now.timeInMillis
+            } else {
+                set(Calendar.HOUR_OF_DAY, 12)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+            }
+        }
+        val status = LunarAlmanac.getSolarTermStatus(refCal, upcomingLimit = 5)
+        val cur = status.current
+        val nxt = status.next
+
+        if (cur.isTodayTransition) {
+            tvSolarTermBadge.text = "${cur.icon} GIAO TIẾT ${cur.name.uppercase(Locale.getDefault())} (${cur.startClockText} HÔM NAY)"
+            tvSolarTermBadge.setBackgroundResource(R.drawable.bg_badge_avoid)
+            tvSolarTermBadge.setTextColor(Color.parseColor("#B71C1C"))
+        } else {
+            tvSolarTermBadge.text = "${cur.icon} TIẾT ${cur.name.uppercase(Locale.getDefault())} — ${cur.season.uppercase(Locale.getDefault())}"
+            tvSolarTermBadge.setBackgroundResource(R.drawable.bg_badge_term)
+            tvSolarTermBadge.setTextColor(Color.parseColor("#004D40"))
+        }
+
+        val nxtCountdown = when {
+            nxt.daysUntil == 0 -> "hôm nay lúc ${nxt.startClockText}"
+            nxt.daysUntil == 1 -> "ngày mai (${nxt.startTimeText})"
+            else -> "còn <b>${nxt.daysUntil} ngày</b> (${nxt.startTimeText})"
+        }
+        val sb = StringBuilder()
+        sb.append("<b>• Giờ giao tiết ${cur.name}:</b> ${cur.startTimeText} (Kinh độ ${cur.longitudeDeg}°)<br/>")
+        sb.append("<b>• Đặc trưng khí hậu:</b> ${cur.meaning}<br/>")
+        sb.append("<b>• Gợi ý dưỡng sinh:</b> ${cur.healthTip}<br/>")
+        sb.append("<b>• Tiết khí kế tiếp:</b> <b>${nxt.icon} ${nxt.name}</b> — $nxtCountdown")
+        tvSolarTermDetail.text = HtmlCompat.fromHtml(sb.toString(), HtmlCompat.FROM_HTML_MODE_LEGACY)
+
+        val sbUp = StringBuilder()
+        for ((idx, item) in status.upcoming.withIndex()) {
+            if (idx > 0) sbUp.append("<br/>")
+            val remain = if (item.daysUntil == 0) "hôm nay" else "còn ${item.daysUntil} ngày"
+            sbUp.append("${item.icon} <b>${item.name}</b> (${item.season}) — ${item.startTimeText} — <b>$remain</b>")
+        }
+        tvSolarTermUpcoming.text = HtmlCompat.fromHtml(sbUp.toString(), HtmlCompat.FROM_HTML_MODE_LEGACY)
+    }
+
+    private fun updateTimeSyncStatus() {
+        tvTimeSyncStatus.text = WidgetTimeScheduler.formatSyncSummary(this)
     }
 
     private fun renderHaircutForSelectedDate() {
